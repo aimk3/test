@@ -4,8 +4,8 @@ import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as LeafletMap, Marker } from "leaflet";
 import { Car, Cctv, MapPin, RefreshCw, X } from "lucide-react";
+import { Camera, itsUrl, nearest, parseIts, SCHOOL } from "@/lib/cctv";
 
-type Camera = { name: string; line: string; road: string; lat: number; lng: number; url: string; distanceKm: number };
 type CctvData = { school: { name: string; lat: number; lng: number }; cameras: Camera[]; updatedAt: string };
 
 function LivePlayer({ camera, onClose }: { camera: Camera; onClose: () => void }) {
@@ -53,8 +53,20 @@ export default function TrafficView() {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    try { const res = await fetch("/api/cctv", { cache: "no-store" }); const json = await res.json(); if (!res.ok) throw new Error(json.detail ?? json.error); setData(json); }
-    catch (e) { setError(`CCTV 정보를 불러오지 못했습니다. ${e instanceof Error ? `(${e.message})` : "잠시 후 다시 시도해 주세요."}`); }
+    let serverError = "";
+    try {
+      const res = await fetch("/api/cctv", { cache: "no-store" }); const json = await res.json();
+      if (!res.ok) throw new Error(json.detail ?? json.error);
+      setData(json); setLoading(false); return;
+    } catch (e) { serverError = e instanceof Error ? e.message : String(e); }
+    // 대체 경로: 서버(해외 데이터센터)에서 연결이 막히면 브라우저가 직접 국가교통정보센터에 요청합니다.
+    const key = process.env.NEXT_PUBLIC_ITS_API_KEY;
+    try {
+      if (!key) throw new Error(serverError);
+      const get = async (type: "ex" | "its") => { const r = await fetch(itsUrl(key, type)); return parseIts(await r.text(), r.status); };
+      const highway = await get("ex"); const national = await get("its");
+      setData({ school: SCHOOL, cameras: nearest(highway, national), updatedAt: new Date().toISOString() });
+    } catch (e) { setError(`CCTV 정보를 불러오지 못했습니다. (${e instanceof Error ? e.message : serverError})`); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
