@@ -1,0 +1,64 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "suggestions": {
+      ".read": "auth != null && auth.token.email == 'admin@test-57cd0.firebaseapp.com'",
+      "$suggestionId": {
+        ".write": "auth != null && !data.exists() && newData.hasChildren(['category', 'content', 'status', 'createdAt'])",
+        "category": {
+          ".validate": "newData.isString() && (newData.val() == '급식' || newData.val() == '시설' || newData.val() == '학교생활' || newData.val() == '수업' || newData.val() == '기타')"
+        },
+        "grade": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3"
+        },
+        "classNumber": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20"
+        },
+        "content": {
+          ".validate": "newData.isString() && newData.val().length >= 10 && newData.val().length <= 1000"
+        },
+        "status": {
+          ".validate": "newData.val() == 'received'"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "wordchain": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email == 'admin@test-57cd0.firebaseapp.com'",
+      "lock": {
+        ".write": "auth != null && (!data.exists() || data.child('until').val() < now || data.child('uid').val() == auth.uid) && (!newData.exists() || (newData.child('uid').val() == auth.uid && newData.child('until').isNumber() && newData.child('until').val() > now && newData.child('until').val() <= now + 22000 && newData.child('nick').isString() && newData.child('nick').val().length <= 10))"
+      },
+      "state": {
+        ".write": "auth != null && newData.child('lastId').isString() && root.child('config/wordchainKey').exists() && newData.parent().parent().child('wordchainLogs').child(newData.child('lastId').val()).child('key').val() == root.child('config/wordchainKey').val()"
+      },
+      "words": {
+        ".indexOn": [
+          "createdAt"
+        ],
+        "$id": {
+          ".write": "auth != null && !data.exists() && root.child('config/wordchainKey').exists() && newData.parent().parent().parent().child('wordchainLogs').child($id).child('key').val() == root.child('config/wordchainKey').val()",
+          ".validate": "newData.hasChildren(['word', 'nick', 'uid', 'ipMasked', 'createdAt']) && newData.child('uid').val() == auth.uid && newData.child('word').isString() && newData.child('word').val().length <= 10"
+        }
+      },
+      "used": {
+        "$word": {
+          ".write": "auth != null && !data.exists() && newData.isString() && root.child('config/wordchainKey').exists() && newData.parent().parent().parent().child('wordchainLogs').child(newData.val()).child('key').val() == root.child('config/wordchainKey').val()"
+        }
+      }
+    },
+    "wordchainLogs": {
+      ".read": "auth != null && auth.token.email == 'admin@test-57cd0.firebaseapp.com'",
+      "$id": {
+        ".write": "auth != null && !data.exists() && root.child('config/wordchainKey').exists() && newData.child('key').val() == root.child('config/wordchainKey').val()",
+        ".validate": "newData.hasChildren(['ip', 'uid', 'createdAt']) && newData.child('uid').val() == auth.uid"
+      }
+    }
+  }
+}
